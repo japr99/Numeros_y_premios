@@ -65,5 +65,4 @@ cargo test       # tests de la lógica de extracción
 ---
 
 JAPR 2027 - v1.1 · Port a Rust de la app original «Generador de Números
-Premios» (Python/tkinter, JAPR 2023-v1.0), con el mismo comportamiento y
-el diseño de las demás apps de la serie (ScaleTools, Cortar PDF 2027).
+Premios» (Python/tkinter, JAPR 2023-v1.0).
