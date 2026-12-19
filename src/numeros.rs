@@ -55,8 +55,10 @@ pub fn guardar_numeros(numeros: &[String], archivo: &Path) -> std::io::Result<()
 /// `extraer_premios`: (premios, numeración sin los premios).
 /// - `None` en la cantidad => ([], numeración) — modo "solo crear la
 ///   lista principal" de la app original.
-/// - `Some(c)` con `c > len(numeración)` => (None, vec![]) — el original
-///   devolvía el texto de error y una lista vacía.
+/// - `Some(c)` con `c > len(numeración)` => (None, numeración intacta):
+///   la cantidad excesiva es un error y la numeración NO se modifica
+///   (el original dejaba la lista vacía, pero eso destruye los datos del
+///   usuario; aquí se preserva y la UI muestra el error sin guardar).
 /// - Si la muestra sale vacía (bug heredado del original: su
 ///   `random.sample(population, 0)` devuelve `[]` y el filtro del mensaje
 ///   eliminaba TODOS los números), la numeración queda vacía y el mensaje
@@ -69,7 +71,7 @@ pub fn extraer_premios(
         return (Some(vec![]), numeros.to_vec());
     };
     if cantidad > numeros.len() {
-        return (None, vec![]);
+        return (None, numeros.to_vec());
     }
     let mut rng = rand::thread_rng();
     let mut premios_extraidos: Vec<String> =
@@ -181,7 +183,8 @@ mod tests {
         let nums = generar_numeracion(1, 3);
         let (premios, restante) = extraer_premios(&nums, Some(10));
         assert!(premios.is_none());
-        assert!(restante.is_empty());
+        // La numeración NO se borra: debe quedar intacta para reintentar.
+        assert_eq!(restante, nums);
     }
 
     #[test]

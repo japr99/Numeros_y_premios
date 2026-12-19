@@ -237,6 +237,14 @@ impl GeneradorApp {
         // ── Extracción de premios ───────────────────────────────
         let (premios, numeracion_actualizada) = numeros::extraer_premios(&numeracion, cantidad);
 
+        // Cantidad excesiva: es un error. Se muestra el diálogo y la
+        // numeración se deja INTACTA (no se borra ni se reescribe).
+        if premios.is_none() {
+            self.pending_info =
+                Some(InfoDialog::error("Generar Premios", "No hay suficientes números en la numeración."));
+            return;
+        }
+
         // ── Desordenar lista principal ──────────────────────────
         let mut numeracion_actualizada = numeracion_actualizada;
         if desordenar_lista {
