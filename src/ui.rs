@@ -51,8 +51,6 @@ pub struct GeneradorApp {
     theme_mode: ThemeMode,
     system_dark: bool,
     last_theme_check: Instant,
-    /// Multiplicador de tamaño de letra (botón "Tema: …" lo incrementa).
-    font_scale: f32,
 }
 
 impl GeneradorApp {
@@ -71,36 +69,35 @@ impl GeneradorApp {
             theme_mode: ThemeMode::Auto,
             system_dark: system_is_dark(),
             last_theme_check: Instant::now(),
-            font_scale: 1.0,
         }
     }
 
-    /// Aplica el multiplicador de fuente al estilo global y a los textos
-    /// con tamaño explícito (llamado en cada frame).
-    fn apply_font_scale(&self, ctx: &egui::Context) {
+    /// Aplica el tamaño de fuente fijo (grande) al estilo global (llamado en
+    /// cada frame).
+    fn apply_font(&self, ctx: &egui::Context) {
         let mut style = ctx.style().as_ref().clone();
         style.text_styles = vec![
             (
                 egui::TextStyle::Heading,
-                egui::FontId::new(28.0 * self.font_scale, egui::FontFamily::Proportional),
+                egui::FontId::new(28.0, egui::FontFamily::Proportional),
             ),
             (
                 egui::TextStyle::Body,
-                egui::FontId::new(18.0 * self.font_scale, egui::FontFamily::Proportional),
+                egui::FontId::new(18.0, egui::FontFamily::Proportional),
             ),
             (
                 egui::TextStyle::Button,
-                egui::FontId::new(18.0 * self.font_scale, egui::FontFamily::Proportional),
+                egui::FontId::new(18.0, egui::FontFamily::Proportional),
             ),
             (
                 egui::TextStyle::Monospace,
-                egui::FontId::new(18.0 * self.font_scale, egui::FontFamily::Proportional),
+                egui::FontId::new(18.0, egui::FontFamily::Proportional),
             ),
             (
                 // Texto pequeño: 16px de base (las demás apps usan 12px,
                 // aquí más grande a petición del usuario).
                 egui::TextStyle::Small,
-                egui::FontId::new(16.0 * self.font_scale, egui::FontFamily::Proportional),
+                egui::FontId::new(16.0, egui::FontFamily::Proportional),
             ),
         ]
         .into_iter()
@@ -298,12 +295,11 @@ fn system_is_dark() -> bool {
     matches!(dark_light::detect(), dark_light::Mode::Dark)
 }
 
-/// Cabecera de sección: 18px semibold gris #8a8a8a (estilo ScaleTools),
-/// escalada con el multiplicador de letra.
-fn section_header(ui: &mut egui::Ui, text: &str, scale: f32) {
+/// Cabecera de sección: 18px semibold gris #8a8a8a (estilo ScaleTools).
+fn section_header(ui: &mut egui::Ui, text: &str) {
     ui.add(egui::Label::new(
         egui::RichText::new(text.to_uppercase())
-            .size(18.0 * scale)
+            .size(18.0)
             .strong()
             .color(HEADER_GRAY),
     ));
@@ -346,7 +342,7 @@ impl eframe::App for GeneradorApp {
         } else {
             light_visuals()
         });
-        self.apply_font_scale(ctx);
+        self.apply_font(ctx);
         if self.theme_mode == ThemeMode::Auto {
             ctx.request_repaint_after(std::time::Duration::from_millis(500));
         }
@@ -364,41 +360,15 @@ impl eframe::App for GeneradorApp {
             )
             .show(ctx, |ui| {
                 ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
-                    // Conmutadores arriba a la derecha: tema y tamaño de
-                    // letra (el segundo es el "Tamaño de letra" de las
-                    // demás apps de la carpeta principal).
+                    // Conmutador de tema arriba a la derecha.
                     ui.horizontal(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let size_label = format!(
-                                "Letra: {}",
-                                match self.font_scale {
-                                    s if s <= 1.01 => "normal",
-                                    s if s <= 1.21 => "grande",
-                                    _ => "extra grande",
-                                }
-                            );
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        egui::RichText::new(size_label)
-                                            .size(16.0 * self.font_scale)
-                                            .color(FOOT_GRAY),
-                                    ),
-                                )
-                                .clicked()
-                            {
-                                self.font_scale = match self.font_scale {
-                                    s if s <= 1.01 => 1.25,
-                                    s if s <= 1.21 => 1.5,
-                                    _ => 1.0,
-                                };
-                            }
                             let label = self.theme_mode.label();
                             if ui
                                 .add(
                                     egui::Button::new(
                                         egui::RichText::new(label)
-                                            .size(16.0 * self.font_scale)
+                                            .size(16.0)
                                             .color(FOOT_GRAY),
                                     ),
                                 )
@@ -413,7 +383,7 @@ impl eframe::App for GeneradorApp {
                     ui.add_space(4.0);
                     ui.add(egui::Label::new(
                         egui::RichText::new("Generador de Números Premios")
-                            .size(28.0 * self.font_scale)
+                            .size(28.0)
                             .strong(),
                     ));
                     ui.add_space(10.0);
@@ -423,7 +393,7 @@ impl eframe::App for GeneradorApp {
                     // Solo si no existe todavía numeracion.txt (como el
                     // original, que oculta los campos inicio/fin).
                     if !self.numeracion_creada {
-                        section_header(ui, "Numeración", self.font_scale);
+                        section_header(ui, "Numeración");
                         let field_w = 240.0_f32.min(ui.available_width());
                         let pad = ((ui.available_width() - field_w) / 2.0).max(0.0);
                         ui.horizontal(|ui| {
@@ -459,7 +429,7 @@ impl eframe::App for GeneradorApp {
                     }
 
                     // ── Premios ────────────────────────────────────
-                    section_header(ui, "Premios", self.font_scale);
+                    section_header(ui, "Premios");
                     let field_w = 240.0_f32.min(ui.available_width());
                     let pad = ((ui.available_width() - field_w) / 2.0).max(0.0);
                     ui.horizontal(|ui| {
@@ -501,7 +471,7 @@ impl eframe::App for GeneradorApp {
                     }
                     ui.add(egui::Label::new(
                         egui::RichText::new("JAPR 2027 - v1.1")
-                            .size(16.0 * self.font_scale)
+                            .size(16.0)
                             .color(FOOT_GRAY),
                     ));
                 });
@@ -509,13 +479,19 @@ impl eframe::App for GeneradorApp {
 
         // ── Diálogo informativo (equivalente a messagebox.showinfo) ──
         if let Some(info) = self.pending_info.clone() {
-            let center = ctx.screen_rect().center();
+            // Centrado sobre el viewport real (excluye la barra de título del
+            // sistema). Ancla LEFT_TOP en el centro exacto del viewport: egui
+            // reparte el ancho de la ventana a ambos lados, centrado exacto,
+            // con un desplazamiento hacia arriba como un message box nativo.
+            let vp = ctx.screen_rect().center();
             egui::Window::new(&info.title)
+                .id(egui::Id::new("info_dialog"))
+                .anchor(egui::Align2::LEFT_TOP, [vp.x - 190.0, vp.y - 110.0])
                 .collapsible(false)
                 .resizable(false)
-                .fixed_pos(center - egui::vec2(220.0, 80.0))
+                .fixed_size(egui::vec2(360.0, 0.0))
                 .show(ctx, |ui| {
-                    ui.set_width(440.0);
+                    ui.set_width(ui.available_width());
                     ui.add(egui::Label::new(egui::RichText::new(&info.body)).wrap());
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
