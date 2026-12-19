@@ -1,0 +1,16 @@
+# Rust
+/target
+
+# Artefactos de compilación locales
+/build
+/dist
+*.app/
+*.dmg
+*.part
+
+# macOS
+.DS_Store
+
+# Windows
+*.exe
+/dist-installers/
