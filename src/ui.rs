@@ -534,6 +534,12 @@ impl eframe::App for GeneradorApp {
                         });
                     });
                 });
+            // Descartar el diálogo con Escape: sin esto, el foco queda en el
+            // panel central y el diálogo parece atrapado hasta pulsar
+            // "Aceptar".
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.pending_info = None;
+            }
         }
     }
 }
