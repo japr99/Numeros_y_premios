@@ -100,7 +100,9 @@ pub fn shuffle(numeros: &mut [String]) {
 ///
 /// - `premios = None` => "No hay suficientes números en la numeración."
 ///   (cantidad mayor que la numeración; el original devolvía ese texto).
-/// - `premios = Some(p)` con `p` no vacío => guarda y "Se han generado …".
+/// - `premios = Some(p)` con `p` no vacío => guarda y "Se han generado
+///   N premios, …" (el diálogo solo muestra la cantidad; los premios
+///   quedan en el archivo).
 /// - `premios = Some(p)` vacío con numeración => "Se ha creado la lista
 ///   principal …" (cantidad None o muestra vacía por el bug heredado del
 ///   `random.sample(population, 0)` del original).
@@ -137,18 +139,13 @@ pub fn construir_mensaje(
     }
     guardar_premios(&premios)?;
     let orden = if desordenar_premios { "desordenados" } else { "ordenados" };
-    if !numeracion_vacia {
-        // Rama completa del original: mensaje con la lista de premios.
-        Ok(format!(
-            "Se han generado {} premios, {}.\n\nAquí está la lista de premios generados:\n{}",
-            premios.len(),
-            orden,
-            premios.join(", ")
-        ))
-    } else {
-        // Numeración vacía (premios extraídos de todo): solo el resumen.
-        Ok(format!("Se han generado {} premios, {}.", premios.len(), orden))
-    }
+    // El diálogo de la UI es estrecho: solo se muestra la cantidad (los
+    // premios quedan guardados en el archivo de premios).
+    Ok(format!(
+        "Se han generado {} premios, {}.",
+        premios.len(),
+        orden
+    ))
 }
 
 #[cfg(test)]
@@ -222,8 +219,8 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(m.starts_with("Se han generado 2 premios, ordenados."));
-        assert!(m.contains("003, 007"));
+        // El diálogo ya no incluye la lista de premios, solo la cantidad.
+        assert_eq!(m, "Se han generado 2 premios, ordenados.");
         assert_eq!(guardados, vec!["003".to_string(), "007".to_string()]);
     }
 
