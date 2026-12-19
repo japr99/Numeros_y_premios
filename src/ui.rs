@@ -36,6 +36,30 @@ fn divider_color() -> egui::Color32 {
 struct InfoDialog {
     title: String,
     body: String,
+    /// Si es true, al aceptar se cierra la app (fiel al `ventana.quit()` del
+    /// original, que solo aplicaba al mensaje de éxito). Los diálogos de
+    /// error dejan la app abierta para corregir el valor y reintentar.
+    close_on_accept: bool,
+}
+
+impl InfoDialog {
+    /// Diálogo de éxito: cierra la app al aceptar (comportamiento original).
+    fn success(title: impl Into<String>, body: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            body: body.into(),
+            close_on_accept: true,
+        }
+    }
+
+    /// Diálogo de error: la app sigue abierta para reintentar.
+    fn error(title: impl Into<String>, body: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            body: body.into(),
+            close_on_accept: false,
+        }
+    }
 }
 
 pub struct GeneradorApp {
@@ -140,13 +164,13 @@ impl GeneradorApp {
             match cantidad_raw.parse::<usize>() {
                 Ok(c) => Some(c),
                 Err(_) => {
-                    self.pending_info = Some(InfoDialog {
-                        title: "Generar Premios".to_string(),
-                        body: format!(
+                    self.pending_info = Some(InfoDialog::error(
+                        "Generar Premios",
+                        format!(
                             "Valor no válido: «{}». Introduce un número entero.",
                             cantidad_raw
                         ),
-                    });
+                    ));
                     return;
                 }
             }
@@ -161,10 +185,7 @@ impl GeneradorApp {
             match (i, f) {
                 (Ok(i), Ok(f)) => (i, f),
                 (Err(e), _) | (_, Err(e)) => {
-                    self.pending_info = Some(InfoDialog {
-                        title: "Generar Premios".to_string(),
-                        body: e,
-                    });
+                    self.pending_info = Some(InfoDialog::error("Generar Premios", e));
                     return;
                 }
             }
@@ -187,13 +208,13 @@ impl GeneradorApp {
             match numeros::cargar_numeros(&ruta_numeracion) {
                 Some(n) => numeracion = n,
                 None => {
-                    self.pending_info = Some(InfoDialog {
-                        title: "Generar Premios".to_string(),
-                        body: format!(
+                    self.pending_info = Some(InfoDialog::error(
+                        "Generar Premios",
+                        format!(
                             "No se pudo leer el archivo:\n{}",
                             ruta_numeracion.display()
                         ),
-                    });
+                    ));
                     return;
                 }
             }
@@ -201,14 +222,14 @@ impl GeneradorApp {
             // generar_premios (rama "else"): range(inicio, fin+1) con zfill
             numeracion = numeros::generar_numeracion(inicio, fin);
             if let Err(e) = numeros::guardar_numeros(&numeracion, &ruta_numeracion) {
-                self.pending_info = Some(InfoDialog {
-                    title: "Generar Premios".to_string(),
-                    body: format!(
+                self.pending_info = Some(InfoDialog::error(
+                    "Generar Premios",
+                    format!(
                         "No se pudo guardar la numeración:\n{}\n({})",
                         ruta_numeracion.display(),
                         e
                     ),
-                });
+                ));
                 return;
             }
         }
@@ -222,14 +243,14 @@ impl GeneradorApp {
             numeros::shuffle(&mut numeracion_actualizada);
         }
         if let Err(e) = numeros::guardar_numeros(&numeracion_actualizada, &ruta_numeracion) {
-            self.pending_info = Some(InfoDialog {
-                title: "Generar Premios".to_string(),
-                body: format!(
+            self.pending_info = Some(InfoDialog::error(
+                "Generar Premios",
+                format!(
                     "No se pudo guardar la numeración:\n{}\n({})",
                     ruta_numeracion.display(),
                     e
                 ),
-            });
+            ));
             return;
         }
 
@@ -254,18 +275,20 @@ impl GeneradorApp {
         ) {
             Ok(m) => m,
             Err(e) => {
-                self.pending_info = Some(InfoDialog {
-                    title: "Generar Premios".to_string(),
-                    body: e,
-                });
+                self.pending_info = Some(InfoDialog::error("Generar Premios", e));
                 return;
             }
         };
 
-        self.pending_info = Some(InfoDialog {
-            title: "Generar Premios".to_string(),
-            body: mensaje,
-        });
+        // "No hay suficientes números en la numeración." es un fallo: la app
+        // debe seguir abierta para poder pedir menos premios y reintentar.
+        let exito = mensaje != "No hay suficientes números en la numeración.";
+        let constructor = if exito {
+            InfoDialog::success
+        } else {
+            InfoDialog::error
+        };
+        self.pending_info = Some(constructor("Generar Premios", mensaje));
         // El original llamaba a ventana.quit() tras el diálogo: al pedir el
         // diálogo, se fuerza un repintado para que el modal aparezca ya.
         ctx.request_repaint();
@@ -497,12 +520,16 @@ impl eframe::App for GeneradorApp {
                     ui.horizontal(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             // El original hacía ventana.quit() tras el
-                            // diálogo: al aceptar, se cierra la ventana.
+                            // diálogo de éxito; los errores mantienen la app
+                            // abierta para poder corregir y reintentar.
                             if ui
                                 .add_sized([120.0, 40.0], egui::Button::new("Aceptar"))
                                 .clicked()
                             {
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                self.pending_info = None;
+                                if info.close_on_accept {
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                }
                             }
                         });
                     });
